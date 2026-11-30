@@ -26,6 +26,10 @@
   .btn.sec{background:#fff;color:#1b2b5e;border:1px solid #dde2eb}
   #help{display:none;flex-direction:column;gap:10px;align-items:center}
   #install{display:none}
+  #qask{position:fixed;inset:0;background:rgba(19,26,44,.45);display:flex;align-items:center;justify-content:center;z-index:9;padding:20px}
+  #qask .qbox{background:#fff;border-radius:18px;padding:20px;max-width:340px;width:100%;display:flex;flex-direction:column;gap:10px;text-align:center}
+  #qask .qt{font-weight:700;font-size:17px}
+  #qask .qs{font-size:14px;color:#4a5368;margin-bottom:4px}
 </style>
 </head>
 <body>
@@ -104,14 +108,22 @@
     try { history.replaceState(null, '', location.pathname); } catch (e) {}
   }
   var fromQuick = false; try { fromQuick = sessionStorage.getItem('anara_from_quick') === '1'; } catch (e) {}
+  // Owner 30 Nov: ask first instead of switching by itself (on a laptop the tab is often in the background for a while).
+  // "Kembali ke Catat cepat" goes back; "Tetap di sini" keeps the full app and stops asking for this visit.
+  function askBack() {
+    if ($('qask')) return;
+    var d = document.createElement('div'); d.id = 'qask';
+    d.innerHTML = '<div class="qbox"><div class="qt">Kembali ke Catat cepat?</div><div class="qs">Anda membuka aplikasi lengkap dari Catat cepat.</div>' +
+      '<button class="btn" id="qaYes">Kembali ke Catat cepat</button><button class="btn sec" id="qaNo">Tetap di aplikasi lengkap</button></div>';
+    document.body.appendChild(d);
+    $('qaYes').onclick = function () { try { sessionStorage.removeItem('anara_from_quick'); } catch (e) {} location.replace(new URL('quick/', location.href).href); };
+    $('qaNo').onclick = function () { try { sessionStorage.removeItem('anara_from_quick'); } catch (e) {} fromQuick = false; d.parentNode.removeChild(d); };
+  }
   if (fromQuick) {
     var away = 0;
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) { away = Date.now(); return; }
-      if (away && Date.now() - away >= 3 * 60000) {
-        try { sessionStorage.removeItem('anara_from_quick'); } catch (e) {}
-        location.replace(new URL('quick/', location.href).href);
-      }
+      if (fromQuick && away && Date.now() - away >= 3 * 60000) askBack();
       away = 0;
     });
   }
