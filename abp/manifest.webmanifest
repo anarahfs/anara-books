@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "ABP Family",
+  "short_name": "ABP Family",
+  "description": "Family money in ringgit and rupiah: records, budget, goals and debts.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#c8371e",
+  "icons": [
+    { "src": "../abp-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "../abp-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "../abp-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
