@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Anara Tiket (ticket sales)",
+  "short_name": "Anara Tiket",
+  "description": "Airplane ticket sales: cost, price, profit and payments.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#5b3df5",
+  "icons": [
+    { "src": "../tiket-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "../tiket-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "../tiket-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

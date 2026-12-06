@@ -48,3 +48,11 @@ A second home-screen icon that opens the app straight on the **New record** form
 - It needs a little signal to **open**. Once open, records you save are **kept on the phone** and sent by themselves when the signal is back. Nothing is sent twice, even if the signal drops mid-send.
 - Needs the Apps Script update from 21 Nov 2026 or later (it understands `?quick=1`). With an older app version the icon just opens the normal app.
 - "Open the full app" at the bottom switches to the main Anara Books app.
+
+## Ticket sales icon: "Anara Tiket"
+A separate home-screen icon for the **ticket sales tracker** (a different Apps Script app from Anara Books). Its own logo: a white plane ticket on a purple-pink tile (files `tiket-*.png`; the page is in the `tiket` folder).
+- Link: your launcher address + `tiket/`, e.g. `https://anarahfs.github.io/anara-books/tiket/`
+- **Set it up once:** deploy the ticket app as a web app (Execute as: Me, Who has access: **Only myself**), then open **`tiket/config.js`** on GitHub (✎) and replace `PASTE_YOUR_TICKET_APP_URL_HERE` with its `/exec` link. Commit. The main `config.js` stays as it is.
+- Needs the ticket app version that allows the launcher (its `doGet` sets `ALLOWALL` and tells the launcher when it has loaded). With an older version, the launcher shows "Open Anara Tiket directly" after a few seconds.
+- Install it the same way as the other icons. Phones can have all three.
+- It needs internet to open, because your sales live in your Google Sheet.
