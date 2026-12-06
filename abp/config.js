@@ -12,6 +12,6 @@
  *   'redirect' always open the app directly (still from your home-screen icon).
  */
 window.ABP_CONFIG = {
-  APP_URL: 'PASTE_YOUR_ABP_FAMILY_APP_URL_HERE',
+  APP_URL: 'https://script.google.com/macros/s/AKfycbzAzUzMlHATTvX5MEl_TAmO-bNW410MXAnnUvXgs3bULAj1GYyk_vKyB1SZDsnUZZRN/exec',
   MODE: 'auto'
 };
