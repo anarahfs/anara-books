@@ -5,7 +5,7 @@ var FILES = ['./', './index.html', './config.js', './manifest.webmanifest',
   './quick/', './quick/index.html', './quick/manifest.webmanifest',
   './quick-icon-192.png', './quick-icon-512.png', './quick-maskable-512.png', './quick-apple-touch-icon.png',
   './tiket/', './tiket/index.html', './tiket/config.js', './tiket/manifest.webmanifest',
-  './tiket-icon-192.png', './tiket-icon-512.png', './tiket-maskable-512.png', './tiket-apple-touch-icon.png'];
+  './tiket-icon-192.png', './tiket-icon-512.png', './tiket-maskable-512.png', './tiket-apple-touch-icon.png', './tiket-logo.png'];
 
 self.addEventListener('install', function (e) {
   // each file on its own: one missing file must not stop the rest from being kept

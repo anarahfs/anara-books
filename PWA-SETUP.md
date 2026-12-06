@@ -50,7 +50,7 @@ A second home-screen icon that opens the app straight on the **New record** form
 - "Open the full app" at the bottom switches to the main Anara Books app.
 
 ## Ticket sales icon: "Anara Tiket"
-A separate home-screen icon for the **ticket sales tracker** (a different Apps Script app from Anara Books). Same logo with a purple **plane** badge (files `tiket-*.png`; the page is in the `tiket` folder).
+A separate home-screen icon for the **ticket sales tracker** (a different Apps Script app from Anara Books). Its own logo: a white plane ticket on a purple-pink tile (files `tiket-*.png`; the page is in the `tiket` folder).
 - Link: your launcher address + `tiket/`, e.g. `https://anarahfs.github.io/anara-books/tiket/`
 - **Set it up once:** deploy the ticket app as a web app (Execute as: Me, Who has access: **Only myself**), then open **`tiket/config.js`** on GitHub (✎) and replace `PASTE_YOUR_TICKET_APP_URL_HERE` with its `/exec` link. Commit. The main `config.js` stays as it is.
 - Needs the ticket app version that allows the launcher (its `doGet` sets `ALLOWALL` and tells the launcher when it has loaded). With an older version, the launcher shows "Open Anara Tiket directly" after a few seconds.
