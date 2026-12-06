@@ -56,3 +56,12 @@ A separate home-screen icon for the **ticket sales tracker** (a different Apps S
 - Needs the ticket app version that allows the launcher (its `doGet` sets `ALLOWALL` and tells the launcher when it has loaded). With an older version, the launcher shows "Open Anara Tiket directly" after a few seconds.
 - Install it the same way as the other icons. Phones can have all three.
 - It needs internet to open, because your sales live in your Google Sheet.
+
+## Family money icon: "ABP Family"
+A separate home-screen icon for **ABP Family**, the family money app (a different Apps Script app from Anara Books). Its own logo: a white roof over three coins on a brick-red tile (files `abp-*.png`; the page is in the `abp` folder).
+- Link: your launcher address + `abp/`, e.g. `https://anarahfs.github.io/anara-books/abp/`
+- **Set it up once:** deploy ABP Family as a web app (Execute as: **User accessing the web app**, Who has access: **Anyone with Google account**), then open **`abp/config.js`** on GitHub (✎) and replace `PASTE_YOUR_ABP_FAMILY_APP_URL_HERE` with its `/exec` link. Commit. The other `config.js` files stay as they are.
+- **First time on each phone:** open the `/exec` link directly once and allow Google's permission screen. Google won't show that screen inside the launcher.
+- Needs the ABP Family version that allows the launcher (its `doGet` sets `ALLOWALL` and tells the launcher when it has loaded). With an older version, the launcher shows "Open ABP Family directly" after a few seconds.
+- Install it the same way as the other icons. Phones can have all four.
+- It needs internet to open, because the family's records live in the Google Sheet.
