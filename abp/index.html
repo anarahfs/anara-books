@@ -87,8 +87,9 @@
   }
 
   // First visit in a normal browser tab: suggest installing before opening
-  if (!standalone && !sessionStorage.getItem('abp_seen')) {
-    sessionStorage.setItem('abp_seen', '1');
+  // Not installed yet: always stay on this page (never jump to Google), so
+  // "Add to Home Screen" saves this page with the ABP Family icon.
+  if (!standalone) {
     var tip = isIOS
       ? 'Tip: tap <b>Share</b> → <b>Add to Home Screen</b> to install ABP Family with its own icon.'
       : 'Tip: use <b>Install</b> (or browser menu → <b>Add to Home screen</b>) to get the ABP Family icon.';
