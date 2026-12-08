@@ -50,13 +50,22 @@
   var $ = function (id) { return document.getElementById(id); };
   var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  // ABP Family tries full screen inside this page on every phone (no Safari bar on iPhone).
-  // If Google sign-in is blocked inside the frame, it falls back to opening the app directly
-  // and remembers that on this phone.
-  var mode = cfg.MODE === 'frame' || cfg.MODE === 'redirect' ? cfg.MODE : 'frame';
+  // ABP Family always opens full screen inside this page (no Safari bar on iPhone).
+  // It signs people in with an emailed code, so it no longer needs Google sign-in in the frame.
+  var mode = cfg.MODE === 'redirect' ? 'redirect' : 'frame';
+  try { localStorage.removeItem('abp_mode'); } catch (e) {}
 
-  // Remember the user's own choice ("Open directly") on this device
-  try { if (localStorage.getItem('abp_mode')) mode = localStorage.getItem('abp_mode'); } catch (e) {}
+  // The app keeps this phone's sign-in token here, so it survives Safari clearing the app's own storage.
+  var appOrigin = function (o) { return /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(o); };
+  window.addEventListener('message', function (e) {
+    if (!e.data || !appOrigin(e.origin)) return;
+    if (e.data.anara === 'tok?') {
+      var t = ''; try { t = localStorage.getItem('abp_tok') || ''; } catch (x) {}
+      e.source.postMessage({ anara: 'tok', tok: t }, e.origin);
+    } else if (e.data.anara === 'tok-save') {
+      try { if (e.data.tok) localStorage.setItem('abp_tok', String(e.data.tok)); else localStorage.removeItem('abp_tok'); } catch (x) {}
+    }
+  });
 
   function showHelp(text) {
     $('spin').style.display = 'none';
@@ -81,7 +90,6 @@
   }
   $('direct').href = url;
   $('direct').textContent = 'Open ABP Family';
-  $('direct').onclick = function () { try { localStorage.setItem('abp_mode', 'redirect'); } catch (e) {} };
 
   if (!navigator.onLine) {
     showHelp('No signal. ABP Family needs internet to open, because your records live in your Google Sheet.');
@@ -111,24 +119,16 @@
     var alive = false;
     window.addEventListener('message', function (e) {
       if (!e.data) return;
-      if (e.data.anara === 'alive') alive = true;
+      if (e.data.anara === 'alive') { alive = true; $('splash').style.display = 'none'; }
       if (e.data.anara === 'ready') { alive = true; $('splash').style.display = 'none'; }
     });
     frame.src = url;
-    // iPhone: if the app never starts inside the frame (Safari blocks Google sign-in there),
-    // open it directly instead and remember that on this phone.
-    if (isIOS) setTimeout(function () {
-      if (alive || $('splash').style.display === 'none') return;
-      try { localStorage.setItem('abp_mode', 'redirect'); } catch (e) {}
-      $('msg').innerHTML = 'Opening ABP Family…';
-      location.replace(url);
-    }, 9000);
     // If the app hasn't appeared after a while (e.g. sign-in blocked), offer to open it directly
     setTimeout(function () {
       if ($('splash').style.display !== 'none') {
         showHelp('Taking longer than usual. If it doesn\'t load, open it directly:');
         $('direct').textContent = 'Open ABP Family directly';
-        $('direct').onclick = function () { try { localStorage.setItem('abp_mode', 'redirect'); } catch (e) {} };
+        $('direct').onclick = null;
       }
     }, 12000);
   }
