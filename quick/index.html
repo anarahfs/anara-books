@@ -63,7 +63,7 @@
     if (d.app === 'tok?') { var t = ''; try { t = localStorage.getItem(TOK_KEY) || ''; } catch (x) {} if (e.source) e.source.postMessage({ app: 'tok', tok: t }, e.origin); }
     else if (d.app === 'tok-save') { try { if (d.tok) localStorage.setItem(TOK_KEY, String(d.tok)); else localStorage.removeItem(TOK_KEY); } catch (x) {} }
     else if (d.app === 'alive' || d.app === 'ready' || d.anara === 'ready') $('splash').style.display = 'none';
-    else if (d.anara === 'open-full') location.href = '../';   // "Open the full app" button
+    else if (d.anara === 'open-full') location.href = '../?from=quick';   // "Open the full app": the launcher moves itself, so iPhone stays in the home-screen app (not a Safari page)
   });
 
   function showHelp(text) {
