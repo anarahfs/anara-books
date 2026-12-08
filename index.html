@@ -53,10 +53,17 @@
   var $ = function (id) { return document.getElementById(id); };
   var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  var mode = cfg.MODE === 'frame' || cfg.MODE === 'redirect' ? cfg.MODE : (isIOS ? 'redirect' : 'frame');
-
-  // Remember the user's own choice ("Open directly") on this device
-  try { if (localStorage.getItem('anara_mode')) mode = localStorage.getItem('anara_mode'); } catch (e) {}
+  // Owner 8 Dec: sign-in is now an emailed code inside the app, so the app always opens full screen here (iPhone too).
+  try { localStorage.removeItem('anara_mode'); } catch (e) {}
+  // Messages from the app: only from the Apps Script app frame (*.script.googleusercontent.com), answered to that exact origin.
+  var APP_ORIGIN = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/, TOK_KEY = 'anara_books_tok';
+  window.addEventListener('message', function (e) {
+    if (!APP_ORIGIN.test(e.origin) || !e.data || typeof e.data !== 'object') return;
+    var d = e.data;
+    if (d.app === 'tok?') { var t = ''; try { t = localStorage.getItem(TOK_KEY) || ''; } catch (x) {} if (e.source) e.source.postMessage({ app: 'tok', tok: t }, e.origin); }
+    else if (d.app === 'tok-save') { try { if (d.tok) localStorage.setItem(TOK_KEY, String(d.tok)); else localStorage.removeItem(TOK_KEY); } catch (x) {} }
+    else if (d.app === 'alive' || d.app === 'ready' || d.anara === 'ready') $('splash').style.display = 'none';
+  });
 
   function showHelp(text) {
     $('spin').style.display = 'none';
@@ -80,7 +87,6 @@
     return;
   }
   $('direct').href = url;
-  $('direct').onclick = function () { try { localStorage.setItem('anara_mode', 'redirect'); } catch (e) {} };
 
   if (!navigator.onLine) {
     showHelp('You are offline. Anara Books needs internet to load your records.');
@@ -129,20 +135,14 @@
   }
 
   function start() {
-    if (mode === 'redirect') { location.replace(url); return; }
     var frame = $('app');
     frame.style.display = 'block';
-    // The app tells us when it has really loaded (not a sign-in or error page)
-    window.addEventListener('message', function (e) {
-      if (e.data && e.data.anara === 'ready') $('splash').style.display = 'none';
-    });
     frame.src = url;
-    // If the app hasn't appeared after a while (e.g. sign-in blocked), offer to open it directly
+    // If the app hasn't appeared after 12 s, offer a link to open it directly (just this once)
     setTimeout(function () {
       if ($('splash').style.display !== 'none') {
         showHelp('Taking longer than usual. If it doesn\'t load, open it directly:');
         $('direct').textContent = 'Open Anara Books directly';
-        $('direct').onclick = function () { try { localStorage.setItem('anara_mode', 'redirect'); } catch (e) {} };
       }
     }, 12000);
   }
