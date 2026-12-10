@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anara Books</title>
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="theme-color" content="#1b2b5e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Anara Books">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<style>
+  html,body{margin:0;height:100%;background:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#131a2c}
+  #top{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:#1b2b5e;z-index:3}
+  #app{position:fixed;top:env(safe-area-inset-top);left:0;right:0;bottom:0;width:100%;height:calc(100% - env(safe-area-inset-top));border:0;display:none;background:#f2f4f8}
+  #splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:#fff;z-index:2;padding:24px;text-align:center}
+  #splash img{width:190px;max-width:60vw}
+  .spin{width:26px;height:26px;border:3px solid #1b2b5e;border-right-color:transparent;border-radius:50%;animation:s .8s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .msg{font-size:14px;color:#4a5368;max-width:320px;line-height:1.45}
+  .btn{display:inline-block;background:#1b2b5e;color:#fff;text-decoration:none;border:0;border-radius:12px;padding:12px 18px;font-weight:650;font-size:15px;cursor:pointer}
+  .btn.sec{background:#fff;color:#1b2b5e;border:1px solid #dde2eb}
+  #help{display:none;flex-direction:column;gap:10px;align-items:center}
+  #install{display:none}
+  #qask{position:fixed;inset:0;background:rgba(19,26,44,.45);display:flex;align-items:center;justify-content:center;z-index:9;padding:20px}
+  #qask .qbox{background:#fff;border-radius:18px;padding:20px;max-width:340px;width:100%;display:flex;flex-direction:column;gap:10px;text-align:center}
+  #qask .qt{font-weight:700;font-size:17px}
+  #qask .qs{font-size:14px;color:#4a5368;margin-bottom:4px}
+</style>
+</head>
+<body>
+<div id="top"></div>
+<div id="splash">
+  <img src="../logo.png" alt="" style="opacity:0;transition:opacity .2s" onload="this.style.opacity=1" onerror="this.style.display='none'">
+  <div class="spin" id="spin"></div>
+  <div class="msg" id="msg"></div>
+  <div id="help">
+    <a class="btn" id="direct" href="#">Open Anara Books</a>
+    <button class="btn sec" id="install">Install on this phone</button>
+  </div>
+</div>
+<iframe id="app" title="Anara Books" allow="clipboard-write; camera; fullscreen" referrerpolicy="no-referrer-when-downgrade"></iframe>
+
+<script src="../config.js"></script>
+<script>
+(function () {
+  var cfg = window.ANARA_CONFIG || {};
+  var url = String(cfg.APP_URL || '').trim();
+  var $ = function (id) { return document.getElementById(id); };
+  var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  // Owner 8 Dec: sign-in is now an emailed code inside the app, so the app always opens full screen here (iPhone too).
+  try { localStorage.removeItem('anara_mode'); } catch (e) {}
+  // Messages from the app: only from the Apps Script app frame (*.script.googleusercontent.com), answered to that exact origin.
+  var APP_ORIGIN = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/, TOK_KEY = 'anara_books_tok';
+  window.addEventListener('message', function (e) {
+    if (!APP_ORIGIN.test(e.origin) || !e.data || typeof e.data !== 'object') return;
+    var d = e.data;
+    if (d.app === 'tok?') { var t = ''; try { t = localStorage.getItem(TOK_KEY) || ''; } catch (x) {} if (e.source) e.source.postMessage({ app: 'tok', tok: t, keep: t ? keepAll() : null }, e.origin); }
+    else if (d.app === 'tok-save') { try { if (d.tok) localStorage.setItem(TOK_KEY, String(d.tok)); else { localStorage.removeItem(TOK_KEY); keepClear(); } } catch (x) {} }
+    else if (d.app === 'keep-save' && d.items && typeof d.items === 'object') keepSave(d.items);
+    else if (d.app === 'alive' || d.app === 'ready' || d.anara === 'ready') $('splash').style.display = 'none';
+  });
+
+  // Owner 11 Dec: on some phones (Xiaomi / Redmi) the app frame's own storage is wiped between opens, so the app kept nothing
+  // and waited for Google every time. The app's kept copy (start-up data, Catatan, PIN pass) is kept here and handed back with the token.
+  var KEEP = 'anara_keep:', KEEP_OK = /^ab_[a-z0-9_]{1,40}$/;
+  function keepAll() { var o = {}; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(KEEP) === 0) o[k.slice(KEEP.length)] = localStorage.getItem(k); } } catch (x) {} return o; }
+  function keepSave(items) { Object.keys(items).forEach(function (k) { if (!KEEP_OK.test(k)) return; var v = items[k];
+    try { if (v === null || v === undefined) localStorage.removeItem(KEEP + k); else if (typeof v === 'string' && v.length < 2000000) localStorage.setItem(KEEP + k, v); } catch (x) {} }); }
+  function keepClear() { try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(KEEP) === 0) localStorage.removeItem(k); }); } catch (x) {} }
+
+  function showHelp(text) {
+    $('spin').style.display = 'none';
+    $('msg').innerHTML = text;
+    $('help').style.display = 'flex';
+  }
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(function () {});
+
+  // "Install" button for Android / desktop Chrome
+  var deferred = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferred = e;
+    if (!standalone) $('install').style.display = 'inline-block';
+  });
+  $('install').onclick = function () { if (deferred) { deferred.prompt(); deferred = null; $('install').style.display = 'none'; } };
+
+  if (!/^https:\/\/script\.google\.com\/.+\/exec/.test(url)) {
+    showHelp('The launcher is not set up yet.<br>Open <b>config.js</b> (in the main folder) and paste your Apps Script web app link (ending in <b>/exec</b>).');
+    $('direct').style.display = 'none';
+    return;
+  }
+  $('direct').href = url;
+
+  if (!navigator.onLine) {
+    showHelp('You are offline. Anara Books needs internet to load your records.');
+    window.addEventListener('online', function () { location.reload(); });
+    return;
+  }
+
+  // First visit in a normal browser tab: suggest installing before opening
+  if (!standalone && !sessionStorage.getItem('anara_seen')) {
+    sessionStorage.setItem('anara_seen', '1');
+    var tip = isIOS
+      ? 'Tip: tap <b>Share</b> → <b>Add to Home Screen</b> to install Anara Books with its own icon.'
+      : 'Tip: use <b>Install</b> (or browser menu → <b>Add to Home screen</b>) to get the Anara Books icon.';
+    showHelp(tip);
+    $('direct').textContent = 'Continue to Anara Books';
+    $('direct').onclick = function (e) { e.preventDefault(); start(); };
+    return;
+  }
+  start();
+
+  // Opened from Catat cepat's "Open the full app" (owner 24 Nov): after the app was closed / in the background
+  // for 3 minutes or more, it comes back as Catat cepat. Shorter breaks (taking a photo, a quick message) stay here.
+  if (/[?&]from=quick\b/.test(location.search)) {
+    try { sessionStorage.setItem('anara_from_quick', '1'); } catch (e) {}
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  }
+  var fromQuick = false; try { fromQuick = sessionStorage.getItem('anara_from_quick') === '1'; } catch (e) {}
+  // Owner 30 Nov: ask first instead of switching by itself (on a laptop the tab is often in the background for a while).
+  // "Kembali ke Catat cepat" goes back; "Tetap di sini" keeps the full app and stops asking for this visit.
+  function askBack() {
+    if ($('qask')) return;
+    var d = document.createElement('div'); d.id = 'qask';
+    d.innerHTML = '<div class="qbox"><div class="qt">Kembali ke Catat cepat?</div><div class="qs">Anda membuka aplikasi lengkap dari Catat cepat.</div>' +
+      '<button class="btn" id="qaYes">Kembali ke Catat cepat</button><button class="btn sec" id="qaNo">Tetap di aplikasi lengkap</button></div>';
+    document.body.appendChild(d);
+    $('qaYes').onclick = function () { try { sessionStorage.removeItem('anara_from_quick'); } catch (e) {} location.replace(new URL('../quick/', location.href).href); };
+    $('qaNo').onclick = function () { try { sessionStorage.removeItem('anara_from_quick'); } catch (e) {} fromQuick = false; d.parentNode.removeChild(d); };
+  }
+  if (fromQuick) {
+    var away = 0;
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { away = Date.now(); return; }
+      if (fromQuick && away && Date.now() - away >= 3 * 60000) askBack();
+      away = 0;
+    });
+  }
+
+  function start() {
+    var frame = $('app');
+    frame.style.display = 'block';
+    frame.src = url;
+    // If the app hasn't appeared after 12 s, offer a link to open it directly (just this once)
+    setTimeout(function () {
+      if ($('splash').style.display !== 'none') {
+        showHelp('Taking longer than usual. If it doesn\'t load, open it directly:');
+        $('direct').textContent = 'Open Anara Books directly';
+      }
+    }, 12000);
+  }
+})();
+</script>
+</body>
+</html>
