@@ -130,6 +130,10 @@
       }
     });
     frame.src = url;
+    // Some phones (e.g. Redmi) do not pass the app's "alive" message on until the screen is touched:
+    // also show the app once its frame has loaded, and on any tap of the logo screen.
+    frame.addEventListener('load', function () { setTimeout(hideSplash, 1200); });
+    $('splash').addEventListener('pointerdown', function (e) { if (!$('help').contains(e.target)) hideSplash(); });
     // The app says "alive" as soon as its page starts, even on the sign-in screen
     setTimeout(function () {
       if ($('splash').style.display !== 'none') {
