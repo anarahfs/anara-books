@@ -60,10 +60,19 @@
   window.addEventListener('message', function (e) {
     if (!APP_ORIGIN.test(e.origin) || !e.data || typeof e.data !== 'object') return;
     var d = e.data;
-    if (d.app === 'tok?') { var t = ''; try { t = localStorage.getItem(TOK_KEY) || ''; } catch (x) {} if (e.source) e.source.postMessage({ app: 'tok', tok: t }, e.origin); }
-    else if (d.app === 'tok-save') { try { if (d.tok) localStorage.setItem(TOK_KEY, String(d.tok)); else localStorage.removeItem(TOK_KEY); } catch (x) {} }
+    if (d.app === 'tok?') { var t = ''; try { t = localStorage.getItem(TOK_KEY) || ''; } catch (x) {} if (e.source) e.source.postMessage({ app: 'tok', tok: t, keep: t ? keepAll() : null }, e.origin); }
+    else if (d.app === 'tok-save') { try { if (d.tok) localStorage.setItem(TOK_KEY, String(d.tok)); else { localStorage.removeItem(TOK_KEY); keepClear(); } } catch (x) {} }
+    else if (d.app === 'keep-save' && d.items && typeof d.items === 'object') keepSave(d.items);
     else if (d.app === 'alive' || d.app === 'ready' || d.anara === 'ready') $('splash').style.display = 'none';
   });
+
+  // Owner 11 Dec: on some phones (Xiaomi / Redmi) the app frame's own storage is wiped between opens, so the app kept nothing
+  // and waited for Google every time. The app's kept copy (start-up data, Catatan, PIN pass) is kept here and handed back with the token.
+  var KEEP = 'anara_keep:', KEEP_OK = /^ab_[a-z0-9_]{1,40}$/;
+  function keepAll() { var o = {}; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(KEEP) === 0) o[k.slice(KEEP.length)] = localStorage.getItem(k); } } catch (x) {} return o; }
+  function keepSave(items) { Object.keys(items).forEach(function (k) { if (!KEEP_OK.test(k)) return; var v = items[k];
+    try { if (v === null || v === undefined) localStorage.removeItem(KEEP + k); else if (typeof v === 'string' && v.length < 2000000) localStorage.setItem(KEEP + k, v); } catch (x) {} }); }
+  function keepClear() { try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(KEEP) === 0) localStorage.removeItem(k); }); } catch (x) {} }
 
   function showHelp(text) {
     $('spin').style.display = 'none';
