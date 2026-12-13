@@ -64,6 +64,12 @@
       e.source.postMessage({ anara: 'tok', tok: t }, e.origin);
     } else if (e.data.anara === 'tok-save') {
       try { if (e.data.tok) localStorage.setItem('abp_tok', String(e.data.tok)); else localStorage.removeItem('abp_tok'); } catch (x) {}
+    } else if (e.data.anara === 'ob?') {
+      // New records not yet confirmed by the server, kept here too in case the phone wipes the app's own storage.
+      var o = ''; try { o = localStorage.getItem('abp_ob') || ''; } catch (x) {}
+      e.source.postMessage({ anara: 'ob', ob: o }, e.origin);
+    } else if (e.data.anara === 'ob-save') {
+      try { if (e.data.ob && String(e.data.ob).length < 2000000) localStorage.setItem('abp_ob', String(e.data.ob)); else if (!e.data.ob) localStorage.removeItem('abp_ob'); } catch (x) {}
     }
   });
 
