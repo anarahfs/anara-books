@@ -126,8 +126,13 @@
     window.addEventListener('message', function (e) {
       if (!e.data) return;
       if (e.data.anara === 'alive') { alive = true; $('splash').style.display = 'none'; }
-      if (e.data.anara === 'ready') { alive = true; $('splash').style.display = 'none'; }
+      if (e.data.anara === 'ready') { alive = true; $('splash').style.display = 'none'; focusApp(); }
+      // The app asks for keyboard focus when its passcode screen is showing
+      if (e.data.anara === 'focus') focusApp();
     });
+    // Send key presses to the app (e.g. typing the passcode on a laptop) without clicking it first
+    function focusApp() { try { frame.focus(); frame.contentWindow.focus(); } catch (x) {} }
+    window.addEventListener('focus', focusApp);
     frame.src = url;
     // If the app hasn't appeared after a while (e.g. sign-in blocked), offer to open it directly
     setTimeout(function () {
