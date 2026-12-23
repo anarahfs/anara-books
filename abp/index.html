@@ -28,26 +28,7 @@
   .btn{display:inline-block;background:#23478f;color:#fff;text-decoration:none;border:0;border-radius:12px;padding:12px 18px;font-weight:650;font-size:15px;cursor:pointer}
   .btn.sec{background:#fff;color:#23478f;border:1px solid #dde2eb}
   #help{display:none;flex-direction:column;gap:10px;align-items:center}
-  #install,#offb{display:none}
-  /* Add a record without internet */
-  #off{position:fixed;inset:0;z-index:5;display:none;flex-direction:column;background:#f2f4f8;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 12px);box-sizing:border-box;overflow-y:auto;font-size:16px}
-  #off *{box-sizing:border-box;font-family:inherit}
-  #off .in{width:100%;max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:10px;flex:1}
-  #off h1{font-size:18px;margin:0;flex:1}
-  #off .r{display:flex;gap:8px;align-items:center}
-  #off .st{background:#fff4d6;color:#5a4300;border-radius:12px;padding:9px 12px;font-size:14px;line-height:1.4}
-  #off .st.ok{background:#dcf5e6;color:#0c4a2a}
-  #off button{border:1px solid #dde2eb;background:#fff;color:#131a2c;border-radius:12px;min-height:46px;font-size:16px;font-weight:600;cursor:pointer;touch-action:manipulation}
-  #off button.on,#off button.go{background:#23478f;border-color:#23478f;color:#fff}
-  #off .amt{background:#fff;border-radius:14px;padding:10px 14px;display:flex;align-items:baseline;justify-content:flex-end;gap:8px;min-height:62px}
-  #off .amt b{font-size:34px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}
-  #off .amt span{font-weight:650;color:#4a5368}
-  #off label{display:block;font-size:13px;color:#4a5368;min-width:0}
-  #off .r label{flex:1}
-  #off .k{margin-top:auto}
-  #off select,#off input{display:block;width:100%;min-width:0;height:46px;margin-top:4px;border:1px solid #dde2eb;border-radius:12px;background:#fff;color:#131a2c;font-size:16px;padding:0 10px;-webkit-appearance:none;appearance:none}
-  #off .k{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  #off .k button{font-size:21px}
+  #install{display:none}
 </style>
 </head>
 <body>
@@ -58,11 +39,9 @@
   <div class="msg" id="msg"></div>
   <div id="help">
     <a class="btn" id="direct" href="#">Open ABP Family</a>
-    <button class="btn sec" id="offb"></button>
     <button class="btn sec" id="install">Install on this phone</button>
   </div>
 </div>
-<div id="off"></div>
 <iframe id="app" title="ABP Family" allow="clipboard-write; camera; fullscreen" referrerpolicy="no-referrer-when-downgrade"></iframe>
 
 <script src="config.js"></script>
@@ -86,85 +65,46 @@
       var t = ''; try { t = localStorage.getItem('abp_tok') || ''; } catch (x) {}
       e.source.postMessage({ anara: 'tok', tok: t }, e.origin);
     } else if (e.data.anara === 'tok-save') {
-      try { if (e.data.tok) localStorage.setItem('abp_tok', String(e.data.tok)); else { localStorage.removeItem('abp_tok'); localStorage.removeItem('abp_off_list'); } } catch (x) {}
+      try { if (e.data.tok) localStorage.setItem('abp_tok', String(e.data.tok)); else localStorage.removeItem('abp_tok'); } catch (x) {}
     } else if (e.data.anara === 'ob?') {
       // New records not yet confirmed by the server, kept here too in case the phone wipes the app's own storage.
       var o = ''; try { o = localStorage.getItem('abp_ob') || ''; } catch (x) {}
       e.source.postMessage({ anara: 'ob', ob: o, off: offQ() }, e.origin);
-    } else if (e.data.anara === 'off-list') {
-      // Wallet and category names for the no-internet form. No balances and no records.
-      try { if (e.data.l && String(e.data.l).length < 200000) localStorage.setItem('abp_off_list', String(e.data.l)); } catch (x) {}
     } else if (e.data.anara === 'off-got') {
       // The app has these now and sends them to the sheet itself.
       var ids = e.data.ids || [];
       offSave(offQ().filter(function (a) { return ids.indexOf(a.t.id) < 0; }));
+    } else if (e.data.anara === 'rw?') {
+      var src = e.source, org = e.origin;
+      rw('readonly', function (s) { return s.getAll(); }, function (l) { if (l && l.length) src.postMessage({ anara: 'rw', l: l }, org); });
+    } else if (e.data.anara === 'rw-save') {
+      if (e.data.e && /^loc_/.test(e.data.e.id)) rw('readwrite', function (s) { return s.put(e.data.e); });
+    } else if (e.data.anara === 'rw-del') {
+      rw('readwrite', function (s) { return s.delete(String(e.data.id)); });
+    } else if (e.data.anara === 'rw-bin') {
+      rw('readwrite', function (s) { var q = s.get(String(e.data.id)); q.onsuccess = function () { if (q.result) { q.result.bin = e.data.bin; s.put(q.result); } }; return q; });
     } else if (e.data.anara === 'ob-save') {
       try { if (e.data.ob && String(e.data.ob).length < 2000000) localStorage.setItem('abp_ob', String(e.data.ob)); else if (!e.data.ob) localStorage.removeItem('abp_ob'); } catch (x) {}
     }
   });
 
-  // ---- Add a record without internet ----
-  // Records typed here wait on this phone (abp_off_q) until the app opens with internet and takes them.
+  // Receipt photos that haven't reached Google Drive yet: a second copy, in case the phone wipes the app's own storage.
+  function rw(m, f, done) {
+    try {
+      var q = indexedDB.open('abp-receipts-copy', 1);
+      q.onupgradeneeded = function () { q.result.createObjectStore('q', { keyPath: 'id' }); };
+      q.onsuccess = function () {
+        var db = q.result;
+        try { var t = db.transaction('q', m), r = f(t.objectStore('q')); t.oncomplete = function () { db.close(); if (done) done(r.result); }; t.onabort = function () { db.close(); }; } catch (x) { db.close(); }
+      };
+    } catch (x) {}
+  }
+
+  // For a short time this page had a form for adding records without internet. It is gone, and so are the names it kept.
+  // Records typed in it and not sent yet (abp_off_q) are still handed to the app the next time it opens.
+  try { localStorage.removeItem('abp_off_list'); } catch (e) {}
   function offQ() { try { var l = JSON.parse(localStorage.getItem('abp_off_q') || '[]'); return Array.isArray(l) ? l.filter(function (a) { return a && a.t && a.t.id; }) : []; } catch (x) { return []; } }
   function offSave(l) { try { if (l.length) localStorage.setItem('abp_off_q', JSON.stringify(l)); else localStorage.removeItem('abp_off_q'); return true; } catch (x) { return false; } }
-  function offList() { try { var l = JSON.parse(localStorage.getItem('abp_off_list') || 'null'); return l && l.e && l.w && l.w.length && l.x && l.x.length ? l : null; } catch (x) { return null; } }
-  var OF = null, offOpen = false;
-  function offForm() {
-    var L = offList(); if (!L) return false;
-    var id = L.l === 'id', T = function (e, i) { return id ? i : e; };
-    var esc = function (s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
-    var p2 = function (n) { return (n < 10 ? '0' : '') + n; }, day = function () { var d = new Date(); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
-    var w0 = L.w.filter(function (w) { return w.i === L.d; })[0] || L.w[0];
-    if (!OF) OF = { t: 'expense', a: '', w: w0.i, x: L.x[0].i + '|', m: L.m && L.m[0] ? L.m[0].i + '|' : '', d: day(), n: '', last: '', err: '' };
-    var box = $('off'), commas = function (s) { var q = s.split('.'); q[0] = q[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); return q.join('.'); };
-    var keep = function () { var g = function (i) { var e = $(i); return e ? e.value : undefined; }; if (!$('ofw')) return; OF.w = g('ofw'); OF[OF.t === 'income' ? 'm' : 'x'] = g('ofc'); OF.d = g('ofd') || day(); OF.n = g('ofn'); };
-    var draw = function () {
-      var n = offQ().length, inc = OF.t === 'income', cats = inc ? L.m || [] : L.x, sel = inc ? OF.m : OF.x, w = L.w.filter(function (z) { return z.i === OF.w; })[0] || w0, on = navigator.onLine;
-      var two = L.w.some(function (z) { return z.c !== L.w[0].c; });
-      var opt = function (v, t, cur) { return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(t) + '</option>'; };
-      var msg = OF.err || (OF.last ? T('Saved on this phone: ', 'Tersimpan di HP ini: ') + OF.last + '. ' : '');
-      var wait = n ? (n === 1 ? T('1 record is waiting. It is sent when you open ABP Family with internet.', '1 catatan menunggu. Dikirim saat kamu membuka ABP Family dengan internet.') : n + T(' records are waiting. They are sent when you open ABP Family with internet.', ' catatan menunggu. Dikirim saat kamu membuka ABP Family dengan internet.')) : on ? '' : T('No internet. What you add here is kept on this phone and sent when you open ABP Family with internet.', 'Tidak ada internet. Yang kamu tambah di sini disimpan di HP ini dan dikirim saat kamu membuka ABP Family dengan internet.');
-      box.innerHTML = '<div class="in"><div class="r"><h1>' + T('Add without internet', 'Tambah tanpa internet') + '</h1><button type="button" data-o="x" aria-label="' + T('Close', 'Tutup') + '" style="width:46px">×</button></div>' +
-        (on ? '<div class="st ok r"><span style="flex:1">' + T('The internet is back.', 'Internet sudah kembali.') + '</span><button type="button" class="go" data-o="open" style="padding:0 14px">' + T('Open ABP Family', 'Buka ABP Family') + '</button></div>' : '') +
-        (msg || wait ? '<div class="st" role="status">' + esc(msg + wait) + (OF.lid ? ' <a href="#" data-o="undo" style="color:inherit;font-weight:700">' + T('Undo', 'Batalkan') + '</a>' : '') + '</div>' : '') +
-        '<div class="r">' + [['expense', T('Spending', 'Pengeluaran')], ['income', T('Money in', 'Uang masuk')]].map(function (z) { return '<button type="button" style="flex:1" data-o="t" data-v="' + z[0] + '" class="' + (OF.t === z[0] ? 'on' : '') + '" aria-pressed="' + (OF.t === z[0]) + '">' + z[1] + '</button>'; }).join('') + '</div>' +
-        '<div class="amt"><b>' + (OF.a ? commas(OF.a) : '0') + '</b><span>' + (w.c === 'IDR' ? 'Rp' : w.c === 'MYR' ? 'RM' : esc(w.c)) + '</span></div>' +
-        '<div class="r"><label>' + T('Wallet', 'Dompet') + '<select id="ofw">' + L.w.map(function (z) { return opt(z.i, (z.e ? z.e + ' ' : '') + z.n + (two ? ' · ' + z.c : ''), OF.w); }).join('') + '</select></label><label>' + T('Date', 'Tanggal') + '<input type="date" id="ofd" value="' + esc(OF.d) + '"></label></div>' +
-        '<label>' + T('Category', 'Kategori') + '<select id="ofc">' + cats.map(function (c) { return opt(c.i + '|', (c.e ? c.e + ' ' : '') + c.n, sel) + (c.s || []).map(function (b) { return opt(c.i + '|' + b, '\u2003' + c.n + ' › ' + b, sel); }).join(''); }).join('') + '</select></label>' +
-        '<label>' + T('Note', 'Catatan') + '<input id="ofn" maxlength="300" autocomplete="off" value="' + esc(OF.n) + '" placeholder="' + T('Optional', 'Boleh kosong') + '"></label>' +
-        '<div class="k">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'].map(function (k) { return '<button type="button" data-o="k" data-v="' + k + '">' + k + '</button>'; }).join('') + '</div>' +
-        '<button type="button" class="go" data-o="save" style="min-height:52px">' + T('Save', 'Simpan') + '</button></div>';
-    };
-    box.onchange = function (e) { if (e.target.id === 'ofw') { keep(); draw(); } };
-    box.onclick = function (e) {
-      var b = e.target.closest('[data-o]'); if (!b) return; e.preventDefault(); var o = b.getAttribute('data-o'), v = b.getAttribute('data-v'); keep(); OF.err = '';
-      if (o === 'k') { if (v === '⌫') OF.a = OF.a.slice(0, -1); else if (v === '.') { if (OF.a.indexOf('.') < 0) OF.a = (OF.a || '0') + '.'; } else if (!/\.\d\d$/.test(OF.a) && OF.a.length < 13) OF.a = (OF.a === '0' ? '' : OF.a) + v; }
-      else if (o === 't') OF.t = v;
-      else if (o === 'open') { location.reload(); return; }
-      else if (o === 'x') { offOpen = false; box.style.display = 'none'; if (navigator.onLine) location.reload(); return; }
-      else if (o === 'undo') { offSave(offQ().filter(function (a) { return a.t.id !== OF.lid; })); OF.lid = OF.last = ''; }
-      else if (o === 'save') {
-        var a = parseFloat(OF.a), c = (OF.t === 'income' ? OF.m : OF.x).split('|');
-        if (!(a > 0)) OF.err = T('Type an amount first. ', 'Ketik jumlahnya dulu. ');
-        else {
-          var w = L.w.filter(function (z) { return z.i === OF.w; })[0] || w0, ts = Date.now(), t = { id: 'of' + ts.toString(36) + Math.random().toString(36).slice(2, 7), t: OF.t, d: OF.d, amt: a, w: w.i, cat: c[0], ts: ts };
-          if (c[1]) t.sub = c.slice(1).join('|'); if (OF.n.trim()) t.note = OF.n.trim(); if (OF.t === 'expense' && L.g) t.tags = L.g;
-          if (offSave(offQ().concat([{ t: t, at: ts, e: L.e }]))) { OF.lid = t.id; OF.last = (w.c === 'IDR' ? 'Rp ' : w.c === 'MYR' ? 'RM ' : w.c + ' ') + commas(OF.a.replace(/\.$/, '')) + ', ' + w.n; OF.a = ''; OF.n = ''; }
-          else OF.err = T('This phone has no room left, so it was not saved. ', 'HP ini penuh, jadi tidak tersimpan. ');
-        }
-      }
-      draw();
-    };
-    offOpen = true; box.style.display = 'flex'; draw();
-    offForm.draw = function () { keep(); draw(); };
-    return true;
-  }
-  function offBtn() {
-    var L = offList(); if (!L) return;
-    $('offb').textContent = L.l === 'id' ? 'Tambah tanpa internet' : 'Add without internet';
-    $('offb').style.display = 'inline-block'; $('offb').onclick = offForm;
-  }
-  window.addEventListener('offline', function () { if (offOpen) offForm.draw(); });
 
   function showHelp(text) {
     $('spin').style.display = 'none';
@@ -191,11 +131,9 @@
   $('direct').textContent = 'Open ABP Family';
 
   if (!navigator.onLine) {
-    showHelp('No signal. ABP Family needs internet to open, because your records live in your Google Sheet.');
-    offBtn();
-    offForm();
-    // Never lose what is being typed: with the form open, offer a button instead of reloading.
-    window.addEventListener('online', function () { if (offOpen) offForm.draw(); else location.reload(); });
+    var nq = offQ().length;
+    showHelp('No signal. ABP Family needs internet to open, because your records live in your Google Sheet.' + (nq ? '<br><b>' + nq + ' waiting to send.</b> Sent when ABP Family opens with internet.' : ''));
+    window.addEventListener('online', function () { location.reload(); });
     return;
   }
 
@@ -230,15 +168,18 @@
     function focusApp() { try { frame.focus(); frame.contentWindow.focus(); } catch (x) {} }
     window.addEventListener('focus', focusApp);
     frame.src = url;
-    // If the app hasn't appeared after a while (e.g. sign-in blocked), offer to open it directly
+    // Slow internet: keep waiting and say so. Opening it directly is only offered much later, because the app would not find what this page keeps for it.
+    setTimeout(function () {
+      if ($('splash').style.display !== 'none') $('msg').textContent = 'Still loading. The internet seems slow, so please wait.';
+    }, 10000);
+    // If the app still hasn't appeared (e.g. sign-in blocked), offer to open it directly
     setTimeout(function () {
       if ($('splash').style.display !== 'none') {
-        showHelp('Taking longer than usual. If it doesn\'t load, open it directly:');
+        showHelp('This is taking very long. Check the internet, then close and reopen ABP Family. If it still doesn\'t load, open it directly:');
         $('direct').textContent = 'Open ABP Family directly';
         $('direct').onclick = null;
-        offBtn();
       }
-    }, 12000);
+    }, 45000);
   }
 })();
 </script>
