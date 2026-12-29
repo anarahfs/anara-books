@@ -1,9 +1,10 @@
 /* Keeps the launcher itself available offline. Your data always comes live from Google. */
-var CACHE = 'anara-launcher-v14';
+var CACHE = 'anara-launcher-v15';
 var FILES = ['./', './index.html', './config.js', './manifest.webmanifest',
   './books/', './books/index.html', './books/manifest.webmanifest',
   './icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png', './logo.png',
   './quick/', './quick/index.html', './quick/manifest.webmanifest',
+  './quick/books/', './quick/books/index.html',
   './quick-icon-192.png', './quick-icon-512.png', './quick-maskable-512.png', './quick-apple-touch-icon.png',
   './tiket/', './tiket/index.html', './tiket/config.js', './tiket/manifest.webmanifest',
   './tiket-icon-192.png', './tiket-icon-512.png', './tiket-maskable-512.png', './tiket-apple-touch-icon.png', './tiket-logo.png',
@@ -31,5 +32,5 @@ self.addEventListener('fetch', function (e) {
     var copy = res.clone();
     caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
     return res;
-  }).catch(function () { return caches.match(e.request, { ignoreSearch: true }).then(function (r) { return r || caches.match(url.pathname.indexOf('/quick/') >= 0 ? './quick/index.html' : url.pathname.indexOf('/tiket/') >= 0 ? './tiket/index.html' : url.pathname.indexOf('/abp/') >= 0 ? './abp/index.html' : url.pathname.indexOf('/books/') >= 0 ? './books/index.html' : './index.html'); }); }));
+  }).catch(function () { return caches.match(e.request, { ignoreSearch: true }).then(function (r) { return r || caches.match(url.pathname.indexOf('/quick/books/') >= 0 ? './quick/books/index.html' : url.pathname.indexOf('/quick/') >= 0 ? './quick/index.html' : url.pathname.indexOf('/tiket/') >= 0 ? './tiket/index.html' : url.pathname.indexOf('/abp/') >= 0 ? './abp/index.html' : url.pathname.indexOf('/books/') >= 0 ? './books/index.html' : './index.html'); }); }));
 });
