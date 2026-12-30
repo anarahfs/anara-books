@@ -59,8 +59,10 @@
 
   // The app keeps this phone's sign-in token here, so it survives Safari clearing the app's own storage.
   var appOrigin = function (o) { return /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(o); };
+  // Only the app's own window gets an answer, never another page that opened this one.
+  function ours(w) { try { var a = $('app').contentWindow; for (var i = 0; i < 6 && w; i++) { if (w === a) return true; if (w === w.parent) return false; w = w.parent; } } catch (x) {} return false; }
   window.addEventListener('message', function (e) {
-    if (!e.data || !appOrigin(e.origin)) return;
+    if (!e.data || !appOrigin(e.origin) || !ours(e.source)) return;
     if (e.data.anara === 'tok?') {
       var t = ''; try { t = localStorage.getItem('abp_tok') || ''; } catch (x) {}
       e.source.postMessage({ anara: 'tok', tok: t }, e.origin);
@@ -166,7 +168,7 @@
     // The app tells us when it has really loaded (not a sign-in or error page)
     var alive = false;
     window.addEventListener('message', function (e) {
-      if (!e.data) return;
+      if (!e.data || !ours(e.source)) return;
       if (e.data.anara === 'alive') { alive = true; $('splash').style.display = 'none'; }
       if (e.data.anara === 'ready') { alive = true; $('splash').style.display = 'none'; focusApp(); }
       // The app asks for keyboard focus when its passcode screen is showing

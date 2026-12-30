@@ -59,8 +59,10 @@
   try { localStorage.removeItem('anara_mode'); } catch (e) {}
   // Messages from the app: only from the Apps Script app frame (*.script.googleusercontent.com), answered to that exact origin.
   var APP_ORIGIN = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/, TOK_KEY = 'anara_books_tok';
+  // Only the app's own window gets an answer, never another page that opened this one.
+  function ours(w) { try { var a = $('app').contentWindow; for (var i = 0; i < 6 && w; i++) { if (w === a) return true; if (w === w.parent) return false; w = w.parent; } } catch (x) {} return false; }
   window.addEventListener('message', function (e) {
-    if (!APP_ORIGIN.test(e.origin) || !e.data || typeof e.data !== 'object') return;
+    if (!APP_ORIGIN.test(e.origin) || !e.data || typeof e.data !== 'object' || !ours(e.source)) return;
     var d = e.data;
     if (d.app === 'tok?') { var t = ''; try { t = localStorage.getItem(TOK_KEY) || ''; } catch (x) {} if (e.source) e.source.postMessage({ app: 'tok', tok: t, keep: t ? keepAll() : null }, e.origin); }
     else if (d.app === 'tok-save') { try { if (d.tok) localStorage.setItem(TOK_KEY, String(d.tok)); else { localStorage.removeItem(TOK_KEY); keepClear(); } } catch (x) {} }
