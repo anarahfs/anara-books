@@ -83,6 +83,14 @@
       rw('readwrite', function (s) { return s.delete(String(e.data.id)); });
     } else if (e.data.anara === 'rw-bin') {
       rw('readwrite', function (s) { var q = s.get(String(e.data.id)); q.onsuccess = function () { if (q.result) { q.result.bin = e.data.bin; s.put(q.result); } }; return q; });
+    } else if (e.data.anara === 'share?') {
+      // Phones often block sharing from inside the frame, so this page shares pictures for the app.
+      try { if (navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.jpg', { type: 'image/jpeg' })] })) e.source.postMessage({ anara: 'share-ok' }, e.origin); } catch (x) {}
+    } else if (e.data.anara === 'share') {
+      var from = e.source, back = e.origin, sid = e.data.id, f = e.data.file;
+      var said = function (err) { from.postMessage({ anara: 'share-done', id: sid, err: err }, back); };
+      if (!(f instanceof File) || f.type !== 'image/jpeg') { said('TypeError'); return; }
+      try { navigator.share({ files: [f] }).then(function () { said(''); }, function (x) { said(x.name || 'Error'); }); } catch (x) { said(x.name || 'Error'); }
     } else if (e.data.anara === 'ob-save') {
       try { if (e.data.ob && String(e.data.ob).length < 2000000) localStorage.setItem('abp_ob', String(e.data.ob)); else if (!e.data.ob) localStorage.removeItem('abp_ob'); } catch (x) {}
     }
