@@ -29,6 +29,14 @@
   .btn.sec{background:#fff;color:#23478f;border:1px solid #dde2eb}
   #help{display:none;flex-direction:column;gap:10px;align-items:center}
   #install{display:none}
+  /* Asks to turn on pop-ups. It sits on this page because the phone only accepts a tap made here. */
+  #pop{position:fixed;inset:0;z-index:4;display:none;align-items:flex-end;justify-content:center;background:rgba(10,18,36,.55)}
+  #pop.on{display:flex}
+  #pop>div{box-sizing:border-box;width:100%;max-width:480px;background:#fff;border-radius:20px 20px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));text-align:center}
+  #pop h2{margin:0 0 8px;font-size:19px}
+  #pop p{margin:0 0 18px;font-size:15px;line-height:1.45;color:#4a5368}
+  #pop .r{display:flex;gap:10px}
+  #pop .btn{flex:1;min-height:48px}
 </style>
 </head>
 <body>
@@ -43,6 +51,11 @@
   </div>
 </div>
 <iframe id="app" title="ABP Family" allow="clipboard-write; camera; fullscreen" referrerpolicy="no-referrer-when-downgrade"></iframe>
+
+<div id="pop" role="dialog" aria-modal="true" aria-labelledby="poph"><div>
+  <h2 id="poph"></h2><p id="popt"></p>
+  <div class="r"><button class="btn sec" id="popn"></button><button class="btn" id="popy"></button></div>
+</div></div>
 
 <script src="config.js"></script>
 <script>
@@ -93,6 +106,9 @@
       var said = function (err) { from.postMessage({ anara: 'share-done', id: sid, err: err }, back); };
       if (!(f instanceof File) || f.type !== 'image/jpeg') { said('TypeError'); return; }
       try { navigator.share({ files: [f] }).then(function () { said(''); }, function (x) { said(x.name || 'Error'); }); } catch (x) { said(x.name || 'Error'); }
+    } else if (/^pop(\?|-on|-off|-renew)$/.test(e.data.anara)) {
+      var pw = e.source, po = e.origin;
+      popMsg(e.data, function (o) { o.anara = 'pop'; pw.postMessage(o, po); });
     } else if (e.data.anara === 'ob-save') {
       try { if (e.data.ob && String(e.data.ob).length < 2000000) localStorage.setItem('abp_ob', String(e.data.ob)); else if (!e.data.ob) localStorage.removeItem('abp_ob'); } catch (x) {}
     }
@@ -122,7 +138,66 @@
     $('help').style.display = 'flex';
   }
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(function () {});
+  /* ---------- pop-up reminders ----------
+   * This page holds the phone's permission and its private address for pop-ups, and hands the address to the app,
+   * which keeps it in the family's own Google Sheet script. Nothing about the reminders themselves is stored here. */
+  var swReg = null, popBusy = false;
+  function popCan() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+  function popKeep(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ''; if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (x) {} return ''; }
+  function popReg() { return Promise.resolve(swReg).then(function (r) { if (!r) throw new Error('No service worker'); return navigator.serviceWorker.ready; }); }
+  function keyBytes(k) { var b = atob(k.replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  function sameKey(sub, k) { try { var a = new Uint8Array(sub.options.applicationServerKey), b = keyBytes(k); return a.length === b.length && a.every(function (x, i) { return x === b[i]; }); } catch (x) { return true; } }
+  function popSub(key, fresh) {
+    return popReg().then(function (r) {
+      return r.pushManager.getSubscription().then(function (s) {
+        if (s && !fresh && sameKey(s, key)) return s;
+        return (s ? s.unsubscribe() : Promise.resolve()).then(function () { return r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }); });
+      });
+    }).then(function (s) { popKeep('abp_pop', key); return s; });
+  }
+  function popState() {
+    if (isIOS && !standalone) return Promise.resolve({ st: 'install' });
+    if (!popCan()) return Promise.resolve({ st: 'nosup' });
+    var want = popKeep('abp_pop');
+    if (Notification.permission === 'denied') return Promise.resolve({ st: 'denied' });
+    if (Notification.permission !== 'granted') return Promise.resolve({ st: want ? 'lost' : 'off' });
+    return popReg().then(function (r) { return r.pushManager.getSubscription(); }).then(function (s) {
+      if (!want) return { st: 'off' };
+      if (s) return { st: 'on', sub: s.toJSON() };
+      // The phone dropped it by itself: try to get it back quietly.
+      return popSub(want).then(function (n) { return { st: 'on', sub: n.toJSON() }; });
+    }).catch(function () { return { st: want ? 'lost' : 'off' }; });
+  }
+  function popMsg(m, say) {
+    if (m.anara === 'pop?') popState().then(say);
+    else if (m.anara === 'pop-renew') {
+      var k = popKeep('abp_pop');
+      if (k && popCan() && Notification.permission === 'granted') popSub(k, true).then(function (s) { say({ st: 'on', sub: s.toJSON() }); }, function () { say({ st: 'lost' }); });
+      else popState().then(say);
+    } else if (m.anara === 'pop-off') {
+      popKeep('abp_pop', '');
+      if (popCan()) popReg().then(function (r) { return r.pushManager.getSubscription(); }).then(function (s) { if (s) return s.unsubscribe(); }).catch(function () {});
+    } else if (m.anara === 'pop-on' && /^[\w-]{80,100}$/.test(String(m.key))) {
+      if (!popCan() || (isIOS && !standalone) || Notification.permission === 'denied') { popState().then(function (o) { o.now = 1; say(o); }); return; }
+      var id = m.lang === 'id';
+      $('poph').textContent = id ? 'Aktifkan pop-up pengingat?' : 'Turn on pop-up reminders?';
+      $('popt').textContent = id ? 'HP akan meminta izin. Ketuk Izinkan. Nama dan jumlah uang disembunyikan, kecuali kamu mengubahnya.' : 'Your phone will ask for permission. Tap Allow. Names and amounts stay hidden unless you change that.';
+      $('popn').textContent = id ? 'Nanti saja' : 'Not now';
+      $('popy').textContent = id ? 'Aktifkan' : 'Turn on';
+      $('pop').className = 'on'; $('popy').focus();
+      $('popn').onclick = function () { if (popBusy) return; $('pop').className = ''; say({ st: 'off', now: 1 }); };
+      $('popy').onclick = function () {
+        if (popBusy) return; popBusy = true;
+        var end = function (o) { popBusy = false; $('pop').className = ''; o.now = 1; say(o); };
+        Notification.requestPermission().then(function (p) {
+          if (p !== 'granted') { end({ st: p === 'denied' ? 'denied' : 'off' }); return; }
+          return popSub(m.key).then(function (s) { end({ st: 'on', sub: s.toJSON() }); });
+        }).catch(function (x) { end({ st: 'off', err: (x && (x.message || x.name)) || 'Error' }); });
+      };
+    }
+  }
+
+  if ('serviceWorker' in navigator) swReg = navigator.serviceWorker.register('sw.js').catch(function () { return null; });
 
   // "Install" button for Android / desktop Chrome
   var deferred = null;
